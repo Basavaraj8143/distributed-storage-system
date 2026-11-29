@@ -284,6 +284,7 @@ Planned, in rough priority order:
 - [ ] Capacity-aware placement: report disk space in the heartbeat
 - [ ] Rate-limit failed logins and log failed authentication attempts
 - [ ] User accounts with JWT and per-user file ownership
+- [ ] Optional metrics with Prometheus and Grafana (see the [observability plan](docs/planning/observability-plan.md))
 
 ## Known limitations
 

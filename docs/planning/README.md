@@ -10,4 +10,5 @@ These documents capture the project’s original plans, analysis, and proposals.
 - [Docker deployment plan](docker-deployment-plan.md): Containerization and Compose proposal.
 - [Five-node expansion plan](five-node-expansion-plan.md): Expansion from three storage nodes to five.
 - [Rack-aware placement plan](rack-aware-placement-plan.md): Proposed rack-aware replica placement.
-- [Kafka integration plan](kafka-integration-plan.md): Optional asynchronous repair queue proposal.
+- [Kafka integration plan](kafka-integration-plan.md): Optional asynchronous repair queue proposal. (The current optional Kafka feed is different and smaller: see [Kafka feed](../rebuild/kafka-events.md).)
+- [Observability plan](observability-plan.md): Prometheus and Grafana metrics and dashboard (planned, not started).
