@@ -3,7 +3,9 @@ services:
     build:
       context: ./master-service
     environment:
-      SPRING_DATASOURCE_URL: jdbc:sqlite:/data/metadata.db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/byteharvest
+      SPRING_DATASOURCE_USERNAME: byteharvest
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (copy .env.example)}
       # Copies kept of every chunk. Must not exceed the number of nodes in STORAGE_NODES.
       STORAGE_REPLICATION_FACTOR: 2
       STORAGE_CHUNK_SIZE_BYTES: 1048576
@@ -19,9 +21,9 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
     ports:
       - "8080:8080"
-    volumes:
-      - master-metadata:/data
     depends_on:
+      postgres:
+        condition: service_healthy
       storage-node-1:
         condition: service_started
       storage-node-2:
@@ -32,6 +34,25 @@ services:
         condition: service_started
       storage-node-5:
         condition: service_started
+    restart: unless-stopped
+
+  # Metadata database for the master (files, chunks, replicas). Port 5432 is published so a master run from
+  # IntelliJ can connect too:  docker compose up -d postgres
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: byteharvest
+      POSTGRES_USER: byteharvest
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (copy .env.example)}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U byteharvest -d byteharvest"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     restart: unless-stopped
 
   storage-node-1:
@@ -121,7 +142,7 @@ services:
     restart: unless-stopped
 
 volumes:
-  master-metadata:
+  postgres-data:
   storage-node-1-data:
   storage-node-2-data:
   storage-node-3-data:

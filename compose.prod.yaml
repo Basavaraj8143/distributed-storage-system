@@ -29,7 +29,9 @@ services:
       context: ./master-service
     image: byteharvest-master:latest
     environment:
-      SPRING_DATASOURCE_URL: jdbc:sqlite:/data/metadata.db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/byteharvest
+      SPRING_DATASOURCE_USERNAME: byteharvest
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (copy .env.example)}
       # Copies kept of every chunk. Must not exceed the number of nodes in STORAGE_NODES.
       STORAGE_REPLICATION_FACTOR: 2
       STORAGE_CHUNK_SIZE_BYTES: 1048576
@@ -47,16 +49,40 @@ services:
       JAVA_TOOL_OPTIONS: "-Xmx512m -XX:+UseSerialGC"
     expose:
       - "8080"
-    volumes:
-      - master-metadata:/data
     depends_on:
-      - storage-node-1
-      - storage-node-2
-      - storage-node-3
-      - storage-node-4
-      - storage-node-5
+      postgres:
+        condition: service_healthy
+      storage-node-1:
+        condition: service_started
+      storage-node-2:
+        condition: service_started
+      storage-node-3:
+        condition: service_started
+      storage-node-4:
+        condition: service_started
+      storage-node-5:
+        condition: service_started
     restart: unless-stopped
     mem_limit: 896m
+
+  # Metadata database. Not published: only the master (same Docker network) can reach it.
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: byteharvest
+      POSTGRES_USER: byteharvest
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (copy .env.example)}
+    expose:
+      - "5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U byteharvest -d byteharvest"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    mem_limit: 256m
 
   storage-node-1:
     <<: *storage-node
@@ -131,7 +157,7 @@ services:
     mem_limit: 64m
 
 volumes:
-  master-metadata:
+  postgres-data:
   storage-node-1-data:
   storage-node-2-data:
   storage-node-3-data:

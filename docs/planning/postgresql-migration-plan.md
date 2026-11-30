@@ -1,132 +1,126 @@
 # PostgreSQL Migration Plan
 
+**Status:** planned, not started. Revised on 2026-11-30: the plan no longer migrates existing SQLite data (see "What changed in this revision").
+
 ## Objective
 
-Replace SQLite with PostgreSQL as the metadata database for `master-service`, while preserving uploaded-file metadata and keeping the existing HTTP API and storage-node data unchanged.
+Replace SQLite with PostgreSQL as the metadata database for `master-service`, keeping the existing HTTP API and the storage-node data unchanged.
 
-## Current State
+## Why
 
-- `master-service` uses Spring Data JPA repositories and three metadata entities.
-- The datasource is configured directly in `master-service/src/main/resources/application.properties` with `jdbc:sqlite:metadata.db`.
-- `master-service/pom.xml` includes the SQLite JDBC driver and Hibernate community dialects.
-- Hibernate currently manages schema changes with `spring.jpa.hibernate.ddl-auto=update`.
-- Existing metadata lives in `master-service/metadata.db`; chunks themselves live on storage nodes.
+- SQLite is a single file with one writer at a time. That is fine for one master on a laptop, but it is the first thing questioned in a distributed system design.
+- PostgreSQL is a client-server database with concurrent connections and is the usual production choice for Spring Boot services.
+- The master already reads its datasource from `SPRING_DATASOURCE_URL`, so the code change is small. Most of the work is compose, tests and CI.
 
-## Target State
+## What changed in this revision
 
-- PostgreSQL provides the master metadata database.
-- Connection URL, username, and password are supplied through environment variables or an untracked local configuration file.
-- Database schema changes are versioned and repeatable, preferably with Flyway migrations; Hibernate validates the schema instead of modifying it at startup.
-- Existing SQLite metadata can be migrated and verified before cutover.
-- Upload, download, monitoring, replication repair, and integrity repair keep their current API behavior.
+The first version of this plan assumed real metadata had to be preserved. ByteHarvest is a learning project that only holds test uploads, so the plan now **starts with an empty PostgreSQL database**:
 
-## Decisions and Assumptions
+- Removed: inspecting and backing up the SQLite database, the one-time import, the row-count comparison and the cutover and rollback steps.
+- Kept: driver and configuration, schema creation, verifying every workflow, CI and documentation.
+- The old `metadata.db` is kept until the migration is accepted, then deleted. Files uploaded before the switch will not exist in the new database (their chunks remain on the nodes as orphans until the planned orphan cleanup exists).
 
-1. PostgreSQL is the only database used in the final runtime configuration.
-2. SQLite remains available as the source for a one-time metadata migration, not as a runtime fallback.
-3. Metadata is the only data being migrated. Chunk files remain on storage nodes and must not be deleted or rewritten.
-4. Use a local PostgreSQL instance for development and CI; Docker Compose can be added as a separate deployment task if desired.
-5. Adopt Flyway for explicit schema versioning before production-like data migration. Do not combine automatic schema updates with Flyway.
+If real data ever needs to move, the earlier approach still applies: export from SQLite and import files, then chunks, then replicas, keeping file ids, chunk ids, checksums and replica URLs, and resetting sequences afterwards.
 
-## Implementation Phases
+## Current state
 
-### Phase 1: Inspect and Record the Existing Database
+- `master-service` uses Spring Data JPA repositories and three metadata entities (`FileMetadataEntity`, `ChunkMetadataEntity`, `ChunkReplicaEntity`).
+- `application.properties` uses `jdbc:sqlite:metadata.db` (overridable with `SPRING_DATASOURCE_URL`), the SQLite dialect and `spring.jpa.hibernate.ddl-auto=update`.
+- `pom.xml` contains the SQLite JDBC driver and `hibernate-community-dialects`.
+- Several `@SpringBootTest` tests (`MasterServiceApplicationTests`, `OpenApiDocsTest`) start the full app against the SQLite default.
+- `compose.yaml` and `compose.prod.yaml` give the master a SQLite file on a Docker volume.
 
-1. Identify the SQLite database actually used by the running service and confirm its path. Relative JDBC paths depend on the process working directory.
-2. Inspect tables, columns, constraints, indexes, row counts, and representative records in `metadata.db`.
-3. Compare the database schema with `FileMetadataEntity`, `ChunkMetadataEntity`, and `ChunkReplicaEntity`.
-4. Make a separate, timestamped backup of the SQLite database and record its checksum.
-5. Record a baseline of file, chunk, and replica counts for post-migration comparison.
+## Target state
 
-**Exit criteria:** source database and schema are understood, backed up, and measurable.
+- PostgreSQL is the only runtime database. The URL, user and password come from environment variables, with no password default in source control.
+- `compose.yaml` and `compose.prod.yaml` run a `postgres` service with a volume, and the master waits for it.
+- CI and the tests run against PostgreSQL (see the open decision below).
+- Optional second step: Flyway migrations and `ddl-auto=validate` instead of `ddl-auto=update`.
 
-### Phase 2: Prepare PostgreSQL Support
+## Open decision: the test database
 
-1. Add the PostgreSQL JDBC driver to `master-service/pom.xml` and remove SQLite-only dependencies once the migration utility no longer needs them.
-2. Configure the datasource using environment-backed properties, for example `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and `SPRING_DATASOURCE_PASSWORD`.
-3. Set the Hibernate dialect only if required by the selected Spring Boot/Hibernate version; otherwise allow detection from the JDBC connection.
-4. Set `spring.jpa.hibernate.ddl-auto=validate` after applying the initial schema migration.
-5. Add Flyway and create an initial migration matching the current entities, including primary keys, foreign keys, uniqueness rules, and indexes.
-6. Keep credentials out of source control; document safe local setup and add an example environment file with placeholders only.
+| Option | Good | Bad |
+| --- | --- | --- |
+| Testcontainers (real PostgreSQL) | Tests match production behaviour | Needs Docker running locally and in CI; slower |
+| H2 in PostgreSQL mode | Fast and simple, no Docker | Not the real database, so some differences can hide |
+| CI service container plus local Postgres | Real database, simple tests | Every developer needs a local Postgres |
 
-**Exit criteria:** an empty PostgreSQL database starts the master and Flyway creates a schema that Hibernate validates.
+Decide this before phase 2. Default if undecided: Testcontainers.
 
-### Phase 3: Validate Application Behavior Against PostgreSQL
+## Implementation phases
 
-1. Run the master service against PostgreSQL with an empty database.
-2. Exercise file upload, download, node status, heartbeat, replica repair, and corruption repair.
-3. Confirm entity relationships and generated identifiers behave correctly under PostgreSQL.
-4. Review transaction boundaries for upload and repair flows so partial metadata writes do not leave inconsistent records.
-5. Run the existing master-service test suite against PostgreSQL or a PostgreSQL-compatible test setup.
+### Phase 1: PostgreSQL in the application and Compose
 
-**Exit criteria:** supported workflows pass on PostgreSQL before real data is imported.
+1. `pom.xml`: add the PostgreSQL driver. Remove the SQLite driver and `hibernate-community-dialects` once nothing uses them.
+2. `application.properties`: datasource URL, username and password from `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD`. Remove the SQLite driver class and dialect lines (Hibernate detects PostgreSQL itself). Keep `ddl-auto=update` for this phase.
+3. `compose.yaml` and `compose.prod.yaml`: add a `postgres` service (official image, a named volume, a health check) and make the master depend on it being healthy. Pass the credentials from `.env`.
+4. `.env.example`: a placeholder for the database password. Never commit a real one.
+5. Review the entities for SQLite-specific column settings.
 
-### Phase 4: Migrate SQLite Metadata
+**Exit criteria:** with an empty database, the master starts, creates its tables, and upload, download, delete, heartbeat and repair all work.
 
-1. Stop the master service and storage-node activity that could change metadata during the migration window.
-2. Take a fresh SQLite backup and capture final source row counts.
-3. Prefer a one-time migration utility or controlled export/import that maps the existing tables to the PostgreSQL schema. Preserve file IDs, chunk IDs/order, checksums, replica node URLs, and timestamps.
-4. Import in dependency order: files, chunks, then replicas. Preserve explicit primary keys where applicable and reset PostgreSQL sequences afterward if the schema uses generated numeric keys.
-5. Use transactions or restartable batches; record failures and avoid silently skipping invalid rows.
-6. Keep the original SQLite database and backup unchanged until the acceptance checks pass.
+### Phase 2: Tests and CI
 
-**Exit criteria:** import completes without rejected rows and source/target counts match.
+1. Move the `@SpringBootTest` tests to the chosen test database.
+2. Update `.github/workflows/ci.yml` (a PostgreSQL service container, or Docker for Testcontainers).
+3. Run `mvn test` locally and confirm CI is green.
 
-### Phase 5: Verify and Cut Over
+**Exit criteria:** all master tests pass locally and in CI with PostgreSQL.
 
-1. Compare row counts for every metadata table and check foreign-key consistency.
-2. Compare representative records and all file/chunk/replica relationships; verify chunk checksums against stored replica data where practical.
-3. Start the master against PostgreSQL and download previously uploaded files by their original `fileId` values.
-4. Verify monitoring and repair operations against migrated records.
-5. Confirm a new upload, master restart, and subsequent download work on PostgreSQL.
-6. Declare PostgreSQL the active metadata store only after all checks pass.
+### Phase 3: Verify behaviour
 
-**Exit criteria:** old and new records remain accessible, integrity checks pass, and normal operations continue after restart.
+1. Run the cluster in Docker with PostgreSQL and exercise upload, download, delete, node failure and repair, and corrupt-copy repair.
+2. Restart the master and confirm that files uploaded before the restart still download.
+3. Check that the transaction boundaries in `UploadService` and `FileManagementService` behave the same (an upload still rolls back all metadata on failure).
 
-### Phase 6: Documentation and Cleanup
+**Exit criteria:** the Chaos Simulator demo works end to end, and metadata survives a master restart.
 
-1. Update root and master-service README configuration and quick-start instructions.
-2. Update CI to provision PostgreSQL and supply test connection settings.
-3. Remove SQLite runtime configuration, driver, dialect, and obsolete setup instructions.
-4. Keep the source SQLite file and migration notes as an archived recovery artifact according to the team's retention decision; do not commit database credentials or unnecessary data copies.
+### Phase 4: Documentation and cleanup
 
-## Rollback Plan
+1. Update the README, `master-service/readme.md`, `docs/rebuild/running-locally.md` and the deployment guides (database settings, the new container, memory).
+2. Remove the SQLite configuration and any leftover references. Delete the old `metadata.db` once everything works.
+3. Update the README's design table, the HDFS comparison row ("Master with SQLite") and `docs/rebuild/flows.md` wherever SQLite is mentioned.
 
-- Before cutover, stop the PostgreSQL-backed master and point the application back to the preserved SQLite configuration/database.
-- During cutover, treat PostgreSQL as read-only until acceptance checks pass where feasible. If new writes have occurred on PostgreSQL, do not simply switch back to SQLite; first reconcile or re-export those writes to avoid losing metadata.
-- Preserve the original SQLite database and its checksum until the PostgreSQL deployment has been accepted.
+### Phase 5 (optional): Flyway
 
-## Risks and Mitigations
+1. Add Flyway and an initial migration that matches the entities, including primary keys, foreign keys, the unique indexes and the other indexes.
+2. Switch to `spring.jpa.hibernate.ddl-auto=validate`. Do not combine Flyway with `update`.
+3. Document how to add a migration.
+
+## Risks and mitigations
 
 | Risk | Mitigation |
 | --- | --- |
-| SQLite and PostgreSQL type or constraint differences | Inspect actual DDL and entity annotations; make the Flyway schema explicit and validate with Hibernate. |
-| Existing SQLite file path differs from the expected path | Resolve the datasource path from the real process working directory before backup/export. |
-| Partial migration creates orphaned metadata | Import in dependency order, enforce foreign keys, use transactions, and compare relationship counts. |
-| PostgreSQL credentials leak into the repository | Use environment variables and commit only placeholder examples. |
-| Chunk metadata migrates but chunk files are unavailable | Keep storage nodes and chunk directories intact; verify representative downloads before cutover. |
-| Hibernate update mode masks missing migration steps | Switch to Flyway-managed schema and Hibernate `validate` before importing production-like data. |
+| The master starts before PostgreSQL is ready | A health check on the `postgres` service and `depends_on` with `condition: service_healthy` |
+| More memory on a small server | PostgreSQL adds roughly 150 to 250 MB. Re-check the budget in `compose.prod.yaml` (about 3.2 GB today) and the AWS and Oracle guides |
+| Tests behave differently from production | Prefer real PostgreSQL (Testcontainers or a CI service) over H2 |
+| Credentials leak into the repository | Environment variables only, placeholders in `.env.example` |
+| Hibernate `update` hides schema problems | Optional phase 5 with Flyway and `validate` |
+| Old test uploads are lost | Accepted: they were test data. Their chunks stay on the nodes as orphans until orphan cleanup exists |
 
-## Acceptance Checklist
+## Acceptance checklist
 
-- [ ] Master connects to PostgreSQL using externalized configuration.
-- [ ] Flyway creates the schema and Hibernate validates it.
-- [ ] Existing SQLite file, chunk, and replica metadata is imported without loss.
-- [ ] Foreign keys and source/target table counts match.
-- [ ] Existing files download after migration with matching checksums.
-- [ ] New upload and download work across a master restart.
-- [ ] Heartbeat, monitoring, replication repair, and corruption repair work.
-- [ ] CI runs master-service tests with PostgreSQL.
-- [ ] README and setup documentation describe PostgreSQL configuration.
-- [ ] SQLite source and backup remain available until acceptance is signed off.
+- [ ] The master connects to PostgreSQL using externalized configuration.
+- [ ] An empty database is initialised automatically on first start.
+- [ ] Upload, download, delete, heartbeat, repair and integrity repair work on PostgreSQL.
+- [ ] Metadata survives a master restart.
+- [ ] `compose.yaml` and `compose.prod.yaml` start PostgreSQL with a volume and a health check.
+- [ ] The master tests pass against PostgreSQL locally and in CI.
+- [ ] No SQLite driver, dialect or setup instructions remain.
+- [ ] README and setup and deployment docs describe PostgreSQL.
+- [ ] (Optional) Flyway manages the schema and Hibernate validates it.
 
-## Likely Files to Change During Implementation
+## Likely files to change
 
 - `master-service/pom.xml`
 - `master-service/src/main/resources/application.properties`
-- `master-service/src/main/java/com/byteharvest/master/entity/`
-- `master-service/src/test/`
+- `master-service/src/main/java/com/byteharvest/master/entity/` (only if SQLite-specific settings exist)
+- `master-service/src/test/` (the `@SpringBootTest` classes)
+- `compose.yaml`, `compose.prod.yaml`, `.env.example`
 - `.github/workflows/ci.yml`
-- `README.md`
-- `master-service/readme.md`
-- `docs/setup/`
+- `README.md`, `master-service/readme.md`
+- `docs/rebuild/running-locally.md`, `docs/rebuild/flows.md`, `docs/deployment/`
+
+## Estimate
+
+About 3 to 5 hours for phases 1 to 4, most of it on tests, CI and compose. Phase 5 (Flyway) adds roughly 1 to 2 hours.
