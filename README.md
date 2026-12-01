@@ -34,7 +34,7 @@ It is a learning project. It is small enough to read in a weekend and real enoug
 flowchart LR
     Browser[Browser] --> UI[React dashboard / Nginx]
     UI -->|HTTP Basic| Master[Spring Boot master :8080]
-    Master --> DB[(SQLite metadata)]
+    Master --> DB[(PostgreSQL metadata)]
     Master <-->|X-Node-Token| N1[Storage node :5001]
     Master <-->|X-Node-Token| N2[Storage node :5002]
     Master <-->|X-Node-Token| N3[Storage node :5003]
@@ -56,7 +56,7 @@ sequenceDiagram
     participant UI as Dashboard
     participant M as Master
     participant N as Storage nodes
-    participant DB as SQLite
+    participant DB as PostgreSQL
     UI->>M: POST /upload (file)
     M->>M: split into chunks, SHA-256 each
     loop every chunk
@@ -96,7 +96,7 @@ Prerequisite: Docker with the Compose plugin.
 ```bash
 git clone https://github.com/Basavaraj8143/distributed-storage-system.git
 cd distributed-storage-system
-cp .env.example .env      # then edit .env: set APP_PASSWORD and NODE_TOKEN
+cp .env.example .env      # then edit .env: set POSTGRES_PASSWORD, APP_PASSWORD and NODE_TOKEN
 docker compose up --build
 ```
 
@@ -104,7 +104,7 @@ Open **http://localhost:5173** and sign in with `APP_USERNAME` (default `admin`)
 
 `NODE_TOKEN` is a secret shared by the master and all nodes (at least 16 characters). Generate one with `openssl rand -hex 32`; `.env.example` also has a PowerShell one-liner. `.env` is git-ignored.
 
-Stop with `docker compose down` (add `-v` to delete the stored data too).
+PostgreSQL stores metadata in the persistent `postgres-data` volume. Stop with `docker compose down`; add `-v` only if you also want to delete the database and storage-node data.
 
 **Try it:** upload a file, open **Files** and see `2/2` replicas, then open the **Chaos Simulator**, take a node offline, and watch it go `STALE`, then `FAILED`, then watch the repair restore the replica count.
 
@@ -181,7 +181,10 @@ The token is compared in constant time. The user login does not work on `/heartb
 | `STORAGE_NODES` | `http://localhost:5001` to `:5005` | Comma-separated storage node URLs |
 | `STORAGE_REPLICATION_FACTOR` | `2` | Copies kept of every chunk. Cannot exceed the number of nodes. |
 | `STORAGE_CHUNK_SIZE_BYTES` | `1048576` | Chunk size for new files (1 MiB, minimum 1024). Existing files keep the size they were stored with. |
-| `SPRING_DATASOURCE_URL` | `jdbc:sqlite:metadata.db` | Master SQLite connection string |
+| `POSTGRES_PASSWORD` | Required | Password used by the PostgreSQL Compose service and the master |
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/byteharvest` | Master PostgreSQL connection string |
+| `SPRING_DATASOURCE_USERNAME` | `byteharvest` | PostgreSQL user |
+| `SPRING_DATASOURCE_PASSWORD` | Required | PostgreSQL password when running the master outside Compose; Compose maps `POSTGRES_PASSWORD` to it |
 | `HEARTBEAT_STALE_TIMEOUT_MS` | `15000` | Silence before a node is `STALE` |
 | `HEARTBEAT_DEAD_TIMEOUT_MS` | `60000` | Silence before a node is `FAILED` (must exceed the stale timeout) |
 | `HEARTBEAT_MASTER_URL` | `http://localhost:8080/heartbeat` | Where a node sends its heartbeat |
@@ -225,7 +228,7 @@ With the master running, open **http://localhost:8080/swagger-ui.html** to brows
 
 ```text
 .
-├── master-service/     Spring Boot master: API, placement, repair, SQLite metadata
+├── master-service/     Spring Boot master: API, placement, repair, PostgreSQL metadata
 ├── storage-node/       Spring Boot node: stores and serves chunk files, sends heartbeats
 ├── client-ui/          React 18 + Vite dashboard
 ├── deploy/             Nginx config for the production-style setup
@@ -238,7 +241,7 @@ With the master running, open **http://localhost:8080/swagger-ui.html** to brows
 | Component | Technology |
 | --- | --- |
 | Master and nodes | Java 17, Spring Boot 3.5, Spring Security (master), springdoc-openapi (master), Maven |
-| Metadata | SQLite with Spring Data JPA |
+| Metadata | PostgreSQL with Spring Data JPA |
 | Dashboard | React 18, React Router, Vite |
 | Packaging | Docker Compose, Nginx |
 | CI | GitHub Actions |
@@ -251,7 +254,7 @@ cd ../storage-node && mvn test
 cd ../client-ui && npm ci && npm run build
 ```
 
-The tests need no environment variables; they set their own password and token. GitHub Actions runs the frontend build, the tests and packaging of both services, and the three Docker image builds on every push and pull request. See [docs/ci-pipeline.md](docs/ci-pipeline.md).
+The master integration tests use Testcontainers to start a throwaway PostgreSQL database, so a working Docker-compatible container runtime is required. The tests set their own application password and node token. GitHub Actions runs the frontend build, tests and packaging of both services, and the three container image builds on every push and pull request. See [docs/ci-pipeline.md](docs/ci-pipeline.md).
 
 ## Production-style deployment
 
@@ -269,7 +272,7 @@ Server setup notes are in [docs/deployment/oracle-cloud.md](docs/deployment/orac
 | --- | --- | --- |
 | Block / chunk size | 1 MiB (configurable) | 128 MB by default |
 | Default replicas | 2 | 3 |
-| Metadata | Master with SQLite | NameNode (in memory, with an edit log) |
+| Metadata | Master with PostgreSQL | NameNode (in memory, with an edit log) |
 | Placement | Random, behind a strategy interface | Rack-aware |
 | Master failover | None | Standby NameNode |
 | Aimed at | Learning, small files | Huge files, batch analytics |

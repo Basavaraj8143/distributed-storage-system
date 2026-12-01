@@ -12,7 +12,7 @@ build/
 /storage-node/.env
 /client-ui/.env
 
-# Local SQLite databases
+# Legacy local SQLite databases
 /metadata.db
 /master-service/metadata.db
 

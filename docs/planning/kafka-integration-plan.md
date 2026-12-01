@@ -2,7 +2,7 @@
 
 ## Objective
 
-Introduce Kafka as an asynchronous event and work queue for ByteHarvest while keeping the current REST APIs, SQLite metadata, and direct chunk transfers in place. Kafka is an optional architecture extension, not a prerequisite for the current local deployment.
+Introduce Kafka as an asynchronous event and work queue for ByteHarvest while keeping the current REST APIs, PostgreSQL metadata, and direct chunk transfers in place. Kafka is an optional architecture extension, not a prerequisite for the current local deployment.
 
 ## Recommended Scope
 
@@ -23,7 +23,7 @@ Master repair worker consumes command
         |
         +--> reads a healthy replica over HTTP
         +--> writes replacement replica over HTTP
-        +--> updates SQLite metadata
+        +--> updates PostgreSQL metadata
         +--> publishes success/failure event
 ```
 
@@ -72,7 +72,7 @@ The master can initially contain both producer and consumer code. A separate wor
 ### Phase 5: Validate and Document
 
 1. Verify normal upload/download still uses the existing storage path.
-2. Trigger under-replication and verify repair is queued, processed, and reflected in SQLite metadata.
+2. Trigger under-replication and verify repair is queued, processed, and reflected in PostgreSQL metadata.
 3. Restart the master and broker during queued work and verify messages are not silently lost.
 4. Test duplicate commands, unavailable source/target nodes, retry exhaustion, and dead-letter handling.
 5. Update setup documentation and the architecture diagram to identify which operations use Kafka.
@@ -106,5 +106,5 @@ The master can initially contain both producer and consumer code. A separate wor
 - [ ] Duplicate messages and worker restarts do not corrupt replica metadata.
 - [ ] Retries and dead-letter behavior are visible and bounded.
 - [ ] Kafka never carries file chunk bytes.
-- [ ] Existing upload/download APIs and SQLite remain unchanged.
+- [ ] Existing upload/download APIs and PostgreSQL metadata remain unchanged.
 - [ ] Broker outage behavior and recovery are documented.

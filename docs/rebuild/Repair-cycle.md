@@ -92,6 +92,6 @@ The master calls `GET /chunks` on the node and checks each chunk ID.
 - **The integrity scan reads every replica of every chunk every 10 s.** Fine at demo scale, not beyond it.
 - **Re-replication does not verify the source copy.** Step 4 copies the first readable replica. A corrupt source is caught by the next integrity scan, not before copying.
 - **A node that dies while the master is down is never marked FAILED.** State is in memory, so its replica records stay until it is seen again.
-- **Repair holds a database transaction while calling nodes.** With SQLite's single writer, a long run can delay uploads.
+- **Repair holds a database transaction while calling nodes.** Slow node requests can keep a PostgreSQL connection and transaction open longer than necessary.
 - **Downloads try replicas in recorded order,** including STALE ones, before falling back.
 - **The master is a single point of failure.**

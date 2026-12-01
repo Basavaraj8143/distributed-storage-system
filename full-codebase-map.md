@@ -4,7 +4,7 @@ This is a short orientation to the maintained parts of the repository. For setup
 
 ## Application code
 
-- `master-service/`: Spring Boot master API, authentication, SQLite-backed metadata, node health, chunk placement, and replica repair.
+- `master-service/`: Spring Boot master API, authentication, PostgreSQL-backed metadata, node health, chunk placement, and replica repair.
   - `src/main/java/com/byteharvest/master/controller/`: HTTP endpoints.
   - `src/main/java/com/byteharvest/master/service/`: Upload/download, metadata, heartbeat, logging, and repair logic.
   - `src/main/java/com/byteharvest/master/entity/` and `repository/`: JPA metadata model and persistence.
@@ -36,4 +36,4 @@ This is a short orientation to the maintained parts of the repository. For setup
 
 ## Generated and local data
 
-Maven `target/`, frontend `node_modules/` and `dist/`, local logs, SQLite databases, and `storage_5001/` through `storage_5005/` contain generated or runtime data. They should not be treated as source files or committed. Environment files are local configuration; use the checked-in `.env.example` templates as starting points.
+Maven `target/`, frontend `node_modules/` and `dist/`, local logs, PostgreSQL data (stored in the Compose `postgres-data` volume), and `storage_5001/` through `storage_5005/` contain generated or runtime data. They should not be treated as source files or committed. Environment files are local configuration; use the checked-in `.env.example` templates as starting points.

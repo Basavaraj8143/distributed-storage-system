@@ -8,8 +8,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @Entity
-// A file cannot have two chunks at the same position. Declared as a unique index (not uniqueConstraints)
-// because SQLite cannot add a constraint to an existing table, which is what ddl-auto=update would try.
+// A file cannot have two chunks at the same position.
 @Table(name = "chunk_metadata", indexes = {
         @Index(name = "ux_chunk_file_index", columnList = "file_id, chunk_index", unique = true)
 })

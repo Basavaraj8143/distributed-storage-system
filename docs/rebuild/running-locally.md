@@ -1,6 +1,6 @@
 # Running ByteHarvest: Docker and IntelliJ
 
-Run it one way at a time. Docker and IntelliJ both use port 8080 (master) and 5173 (UI), so they clash if started together. They also keep separate data: Docker uses its own volumes, while the IntelliJ master writes `metadata.db` in its working folder and the nodes write `storage_<port>` folders.
+Run it one way at a time. Docker and IntelliJ both use port 8080 (master) and 5173 (UI), so they clash if started together. Docker Compose stores PostgreSQL data in its `postgres-data` volume. For IntelliJ, the master connects to PostgreSQL at `localhost:5432`; start the Compose database with `docker compose up -d postgres` or use another PostgreSQL server. The nodes write chunk data to `storage_<port>` folders.
 
 ## Two values you need
 
@@ -28,6 +28,7 @@ There are no defaults on purpose. The master refuses to start without `APP_PASSW
    ```
    APP_USERNAME=admin
    APP_PASSWORD=your-password
+   POSTGRES_PASSWORD=your-database-password
    NODE_TOKEN=the-64-character-value
    ```
 2. Start everything:
@@ -42,11 +43,11 @@ Stop with `docker compose down`. Add `-v` to also delete the stored data.
 
 ## B. IntelliJ (no Docker)
 
-Seven processes: the master, five storage nodes and the UI.
+Eight processes: PostgreSQL, the master, five storage nodes and the UI. PostgreSQL can be the Compose `postgres` service, leaving the other seven processes to IntelliJ.
 
 | Process | Environment variables |
 | --- | --- |
-| Master (`MasterServiceApplication`) | `APP_PASSWORD=your-password;NODE_TOKEN=the-token` (optional: `APP_USERNAME=admin`) |
+| Master (`MasterServiceApplication`) | `APP_PASSWORD=your-password;NODE_TOKEN=the-token;SPRING_DATASOURCE_PASSWORD=your-database-password` (optional: `APP_USERNAME=admin`; defaults for URL and username are `jdbc:postgresql://localhost:5432/byteharvest` and `byteharvest`) |
 | Node 1 (`StorageNodeApplication`) | `SERVER_PORT=5001;NODE_TOKEN=the-token` |
 | Node 2 to 5 | the same, with `SERVER_PORT=5002`, `5003`, `5004`, `5005` |
 | UI (`client-ui`) | none |
@@ -87,7 +88,7 @@ cd master-service && mvn test
 cd storage-node   && mvn test
 ```
 
-The tests set their own password and token, so they need none of the above.
+The master tests use Testcontainers to start a temporary PostgreSQL database and therefore need a working Docker-compatible container runtime. Tests set their own password and token.
 
 ## Common problems
 
@@ -99,7 +100,7 @@ The tests set their own password and token, so they need none of the above.
 | Nodes never turn ACTIVE | The token differs between the master and the nodes, or the master is not running. Check the node logs for `401`. |
 | `curl` complains about `-i` or `-u` | You are using PowerShell's `curl` alias. Use `curl.exe`. |
 | Port 8080 or 5173 already in use | Docker and IntelliJ are both running. Stop one. |
-| A `WARNING: A restricted method in java.lang.System` message on the master | Harmless (SQLite driver on a newer JDK). Add `--enable-native-access=ALL-UNNAMED` to VM options to silence it. |
+| Master fails to connect to PostgreSQL | Make sure PostgreSQL is running on port 5432 and `SPRING_DATASOURCE_PASSWORD` matches the database user's password. |
 | UI asks you to sign in again | The login was rejected (changed password) or the tab was closed. The login is kept in `sessionStorage`. |
 
 ## Known limits

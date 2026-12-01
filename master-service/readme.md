@@ -1,6 +1,6 @@
 # Master Service
 
-The master is the Spring Boot coordinator for ByteHarvest. It exposes the authenticated file and monitoring API, stores file/chunk/replica metadata in SQLite, receives node heartbeats, and coordinates chunk placement and replica repair.
+The master is the Spring Boot coordinator for ByteHarvest. It exposes the authenticated file and monitoring API, stores file/chunk/replica metadata in PostgreSQL, receives node heartbeats, and coordinates chunk placement and replica repair.
 
 ## Requirements
 
@@ -34,8 +34,10 @@ Main defaults and environment-variable mappings are in [`src/main/resources/appl
 | `STORAGE_NODES` | Ports 5001–5005 | Comma-separated node URLs |
 | `STORAGE_REPLICATION_FACTOR` | `2` | Desired replicas per chunk |
 | `STORAGE_CHUNK_SIZE_BYTES` | `1048576` | Chunk size for new uploads |
-| `SPRING_DATASOURCE_URL` | `jdbc:sqlite:metadata.db` | SQLite connection URL |
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/byteharvest` | PostgreSQL connection URL |
+| `SPRING_DATASOURCE_USERNAME` | `byteharvest` | PostgreSQL user |
+| `SPRING_DATASOURCE_PASSWORD` | Required | PostgreSQL password |
 
-The master accepts uploads up to 10 MB by default. Local SQLite databases are runtime data and are ignored by Git. Docker Compose persists container metadata in a named volume.
+The master accepts uploads up to 10 MB by default. PostgreSQL credentials must be supplied through environment variables. Docker Compose persists the database in the `postgres-data` named volume.
 
 For the full system overview and API reference, see the [root README](../README.md) and [API documentation](../docs/api/endpoints.md).

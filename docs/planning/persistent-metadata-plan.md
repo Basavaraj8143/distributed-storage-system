@@ -1,4 +1,6 @@
-# Persistent Metadata Storage Plan
+# Historical: Persistent Metadata Storage Plan
+
+> This original proposal predates the current PostgreSQL implementation. For current database configuration, see the [README](../../README.md) and [PostgreSQL migration record](postgresql-migration-plan.md).
 
 ## Objective
 

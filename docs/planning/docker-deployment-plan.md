@@ -1,8 +1,10 @@
 # Docker Deployment Plan
 
+> Historical proposal, superseded by the implementation: the deployed Compose setup uses PostgreSQL, not SQLite. The SQLite-specific design below describes the original proposal only. See the [README](../../README.md) and Compose files for current behavior.
+
 ## Objective
 
-Provide a repeatable local deployment of ByteHarvest with Docker Compose, so the master, five storage nodes, and dashboard can be started together. Keep SQLite as the metadata database; PostgreSQL is outside the scope of this deployment plan.
+Provide a repeatable local deployment of ByteHarvest with Docker Compose, so the master, five storage nodes, and dashboard can be started together.
 
 ## Implementation Status
 

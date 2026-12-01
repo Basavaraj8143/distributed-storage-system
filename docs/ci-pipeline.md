@@ -6,6 +6,7 @@ GitHub Actions runs the workflow at [`.github/workflows/ci.yml`](../.github/work
 
 - **Frontend:** Sets up Node.js 24, installs from `client-ui/package-lock.json` with `npm ci`, and runs `npm run build`.
 - **Backend:** Runs for `master-service` and `storage-node` using Java 17 and Maven. Each service runs `mvn test` and packages the application.
+- **Database tests:** Master integration tests use Testcontainers to launch PostgreSQL 16. A Docker-compatible container runtime must be available when running these tests locally.
 - **Containers:** Builds the master, storage-node, and dashboard Docker images. Images are used to verify that each Dockerfile builds; they are not pushed to a registry.
 
 The Java and Node runtimes match the project build configuration. Node 24 is also used by the dashboard Dockerfile.

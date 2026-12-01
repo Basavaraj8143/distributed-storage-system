@@ -37,7 +37,7 @@ sequenceDiagram
     participant UI as Dashboard
     participant M as Master
     participant N as Storage nodes
-    participant DB as SQLite
+    participant DB as PostgreSQL
     UI->>M: POST /upload (file)
     M->>DB: save file record
     loop every chunk
