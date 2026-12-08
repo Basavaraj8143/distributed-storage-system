@@ -33,6 +33,7 @@ public class HeartbeatController {
     @ApiResponse(responseCode = "400", description = "nodeId or nodeUrl missing")
     @ApiResponse(responseCode = "401", description = "Missing or wrong X-Node-Token")
     @PostMapping("/heartbeat")
+
     public ResponseEntity<String> receiveHeartbeat(@RequestBody HeartbeatRequest request) {
         if (request == null || request.getNodeId() == null || request.getNodeId().isBlank()) {
             return ResponseEntity.badRequest().body("nodeId is required");

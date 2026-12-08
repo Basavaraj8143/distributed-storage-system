@@ -29,12 +29,14 @@ public class SimulationController {
     @ApiResponse(responseCode = "404", description = "Node never sent a heartbeat")
     @ApiResponse(responseCode = "500", description = "Could not reach the node")
     @PostMapping("/nodes/{nodeId}/offline")
+
+
     public ResponseEntity<String> simulateOffline(@PathVariable String nodeId) {
         String nodeUrl = heartbeatService.getNodeUrl(nodeId);
         if (nodeUrl == null) {
             return ResponseEntity.status(404).body("Node not found");
         }
-        
+
         try {
             restTemplate.postForEntity(nodeUrl + "/simulate/offline", null, String.class);
             return ResponseEntity.ok("Simulating node offline");

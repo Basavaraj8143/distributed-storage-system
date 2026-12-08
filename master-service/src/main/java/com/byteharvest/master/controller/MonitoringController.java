@@ -14,6 +14,7 @@ import java.util.Set;
 
 @RestController
 @Tag(name = "Monitoring", description = "Node and cluster health")
+
 public class MonitoringController {
 
     private final HeartbeatService heartbeatService;
