@@ -82,8 +82,6 @@ The first build downloads dependencies and compiles six images, so expect severa
 
 Open `http://<the instance's public IP>` in your browser. You see nginx's password prompt, then the dashboard's own sign-in page. Use the same credentials for both. On **Node Status**, all five nodes should show `ACTIVE` after about 15 seconds.
 
-Swagger UI is off in this setup. To turn it on temporarily, add `SWAGGER_ENABLED=true` to `.env` and restart the master (and remove it afterwards).
-
 ## 7. Stop and start (the everyday routine)
 
 **When you are done for the day: stop the instance** in the EC2 console (Instance state, Stop instance). Do not terminate it. Stopping keeps the disk, so your Docker volumes (stored chunks and metadata) survive, and you pay nothing for compute while it is stopped.
