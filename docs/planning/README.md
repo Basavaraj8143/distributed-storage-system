@@ -5,7 +5,6 @@ These documents capture the project’s original plans, analysis, and proposals.
 - [Basic plan](basic-plan.md): Original project plan and milestones.
 - [Stage 3 plan](stage-3-plan.md): Heartbeats and replica repair.
 - [Stage 4 plan](stage-4-plan.md): Integrity checks and checksums.
-- [Persistent metadata plan](persistent-metadata-plan.md): Metadata persistence proposal.
 - [PostgreSQL migration record](postgresql-migration-plan.md): Completed migration and current database setup.
 - [Docker deployment plan](docker-deployment-plan.md): Containerization and Compose proposal.
 - [Rack-aware placement plan](rack-aware-placement-plan.md): Proposed rack-aware replica placement.
