@@ -1,9 +1,11 @@
-export default function TopBar({ onToggleMenu, onSignOut }) {
+export default function TopBar({ menuOpen, onToggleMenu, onSignOut }) {
   return (
     <header className="topbar">
       <div className="topbar-left">
         <button
-          aria-label="Open navigation menu"
+          aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+          aria-controls="main-navigation"
+          aria-expanded={menuOpen}
           className="menu-button"
           onClick={onToggleMenu}
           type="button"

@@ -240,13 +240,13 @@ export default function FilesPage() {
                 return (
                   <Fragment key={file.fileId}>
                     <tr>
-                      <td>{file.filename || "-"}</td>
-                      <td className="mono-cell">{file.fileId}</td>
-                      <td>{file.chunkCount}</td>
-                      <td>
+                      <td data-label="Filename">{file.filename || "-"}</td>
+                      <td data-label="File ID" className="mono-cell">{file.fileId}</td>
+                      <td data-label="Chunks">{file.chunkCount}</td>
+                      <td data-label="Replicas">
                         <ReplicaBadge minReplicas={file.minReplicas} targetReplicas={file.targetReplicas} />
                       </td>
-                      <td>
+                      <td data-label="Actions">
                         <div className="row-actions">
                           <button
                             className="ghost-button small"

@@ -107,13 +107,13 @@ export default function NodeStatusPage() {
             <tbody>
               {nodes.map((node) => (
                 <tr key={node.nodeId}>
-                  <td>{node.nodeId}</td>
-                  <td>
+                  <td data-label="Node ID">{node.nodeId}</td>
+                  <td data-label="Status">
                     <span className={`status-dot ${statusTone(node.status)}`}>{node.status}</span>
                   </td>
-                  <td>{toDisplayTime(node.lastHeartbeat)}</td>
-                  <td>{toAge(node.lastHeartbeat, now) || "-"}</td>
-                  <td>{node.nodeUrl}</td>
+                  <td data-label="Last Heartbeat">{toDisplayTime(node.lastHeartbeat)}</td>
+                  <td data-label="Last Seen">{toAge(node.lastHeartbeat, now) || "-"}</td>
+                  <td data-label="Node URL">{node.nodeUrl}</td>
                 </tr>
               ))}
             </tbody>

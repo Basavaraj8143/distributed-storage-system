@@ -94,14 +94,14 @@ export default function LogsPage() {
             <tbody>
               {logs.map((item, idx) => (
                 <tr key={`${item.timestamp || "ts"}-${idx}`}>
-                  <td>{formatTime(item.timestamp)}</td>
-                  <td>
+                  <td data-label="Timestamp">{formatTime(item.timestamp)}</td>
+                  <td data-label="Level">
                     <span className={`status-dot ${String(item.level).toUpperCase() === "INFO" ? "good" : String(item.level).toUpperCase() === "WARN" ? "warn" : "bad"}`}>
                       {String(item.level || "-").toUpperCase()}
                     </span>
                   </td>
-                  <td>{item.component || "-"}</td>
-                  <td>{item.message || "-"}</td>
+                  <td data-label="Component">{item.component || "-"}</td>
+                  <td data-label="Message">{item.message || "-"}</td>
                 </tr>
               ))}
             </tbody>

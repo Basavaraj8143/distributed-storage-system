@@ -11,7 +11,11 @@ const navItems = [
 
 export default function SideNav({ mobileOpen, onNavigate }) {
   return (
-    <aside className={`sidenav ${mobileOpen ? "open" : ""}`}>
+    <aside
+      id="main-navigation"
+      className={`sidenav ${mobileOpen ? "open" : ""}`}
+      aria-label="Main navigation"
+    >
       <div className="brand-box">
         <p className="brand-prefix">Distributed Storage</p>
         <h1>Byte Harvest</h1>
