@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getNodeStatus, getLogs, simulateNodeOffline, simulateNodeOnline } from "../api";
 
 const POLL_INTERVAL = 5000;
@@ -34,8 +34,11 @@ export default function SimulationPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [lastUpdated, setLastUpdated] = useState(null);
+  const simulationRequestInFlight = useRef(false);
 
   const refresh = useCallback(async (background = false) => {
+    if (document.hidden || simulationRequestInFlight.current) return;
+    simulationRequestInFlight.current = true;
     if (background) setRefreshing(true);
     try {
       const [nodeData, logData] = await Promise.all([getNodeStatus(), getLogs("ALL", 100)]);
@@ -46,6 +49,7 @@ export default function SimulationPage() {
     } catch (requestError) {
       setError(requestError.message || "Could not load cluster state.");
     } finally {
+      simulationRequestInFlight.current = false;
       setLoading(false);
       setRefreshing(false);
     }

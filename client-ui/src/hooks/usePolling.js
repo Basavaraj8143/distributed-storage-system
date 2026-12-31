@@ -9,6 +9,7 @@ import { useEffect, useRef } from "react";
  */
 export function usePolling(callback, intervalMs, { immediate = true, enabled = true } = {}) {
   const latest = useRef(callback);
+  const inFlight = useRef(false);
 
   useEffect(() => {
     latest.current = callback;
@@ -17,10 +18,20 @@ export function usePolling(callback, intervalMs, { immediate = true, enabled = t
   useEffect(() => {
     if (!enabled) return undefined;
 
-    if (immediate) latest.current();
+    const run = async () => {
+      if (document.hidden || inFlight.current) return;
+      inFlight.current = true;
+      try {
+        await latest.current();
+      } finally {
+        inFlight.current = false;
+      }
+    };
+
+    if (immediate) run();
 
     const id = setInterval(() => {
-      if (!document.hidden) latest.current();
+      run();
     }, intervalMs);
 
     return () => clearInterval(id);

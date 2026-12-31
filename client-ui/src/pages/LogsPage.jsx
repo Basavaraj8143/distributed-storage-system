@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getLogs, getMasterLogs } from "../api";
 
 const POLL_MS = 5000;
@@ -19,8 +19,11 @@ export default function LogsPage() {
   const [logs, setLogs] = useState([]);
   const [masterLogs, setMasterLogs] = useState("");
   const [lastUpdated, setLastUpdated] = useState("");
+  const logsRequestInFlight = useRef(false);
 
   const refresh = useCallback(async () => {
+    if (document.hidden || logsRequestInFlight.current) return;
+    logsRequestInFlight.current = true;
     try {
       if (view === "master") {
         const data = await getMasterLogs(MASTER_LOG_LINES);
@@ -34,6 +37,7 @@ export default function LogsPage() {
     } catch (err) {
       setError(err.message || "Failed to load logs.");
     } finally {
+      logsRequestInFlight.current = false;
       setLoading(false);
     }
   }, [level, view]);

@@ -49,6 +49,7 @@ export default function FilesPage() {
   const [detailsById, setDetailsById] = useState({});
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const busy = Boolean(downloadingId || deletingId);
 
@@ -70,6 +71,15 @@ export default function FilesPage() {
   useEffect(() => {
     loadFiles();
   }, [loadFiles]);
+
+  useEffect(() => {
+    if (!deleteTarget) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setDeleteTarget(null);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [deleteTarget]);
 
   // Background refresh so replica counts follow node failures and repairs without clicking Refresh.
   // It is silent: no spinner, no error banner, and it keeps the expanded row open.
@@ -146,13 +156,15 @@ export default function FilesPage() {
     }
   }
 
-  async function handleDelete(file) {
-    const label = file.filename || file.fileId;
-    const confirmed = window.confirm(
-      `Delete "${label}"?\n\nThis removes the file and all of its chunks from the storage nodes. It cannot be undone.`
-    );
-    if (!confirmed) return;
+  function requestDelete(file) {
+    setDeleteTarget(file);
+  }
 
+  async function handleDelete() {
+    const file = deleteTarget;
+    if (!file) return;
+    setDeleteTarget(null);
+    const label = file.filename || file.fileId;
     setDeletingId(file.fileId);
     setError("");
     setSuccess("");
@@ -267,7 +279,7 @@ export default function FilesPage() {
                           <button
                             className="danger-button small"
                             type="button"
-                            onClick={() => handleDelete(file)}
+                            onClick={() => requestDelete(file)}
                             disabled={busy}
                           >
                             {deletingId === file.fileId ? "Deleting..." : "Delete"}
@@ -319,6 +331,26 @@ export default function FilesPage() {
 
       {success ? <p className="message success">{success}</p> : null}
       {error ? <p className="message error">{error}</p> : null}
+
+      {deleteTarget ? (
+        <div className="confirm-backdrop" role="presentation">
+          <div className="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-dialog-title">
+            <p className="eyebrow">Confirm deletion</p>
+            <h3 id="delete-dialog-title">Delete {deleteTarget.filename || deleteTarget.fileId}?</h3>
+            <p className="page-copy">
+              This removes the file and all of its chunks from the storage nodes. It cannot be undone.
+            </p>
+            <div className="confirm-actions">
+              <button className="ghost-button" type="button" onClick={() => setDeleteTarget(null)} autoFocus>
+                Cancel
+              </button>
+              <button className="danger-button" type="button" onClick={handleDelete}>
+                Delete file
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
