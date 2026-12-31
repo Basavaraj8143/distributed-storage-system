@@ -115,7 +115,7 @@ export default function FilesPage() {
       document.body.appendChild(link);
       link.click();
       link.remove();
-      URL.revokeObjectURL(downloadUrl);
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
       setSuccess(`Download started for ${filenameHint || fileId}`);
     } catch (err) {
       setError(err.message || "Download failed.");

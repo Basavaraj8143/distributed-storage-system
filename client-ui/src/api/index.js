@@ -104,7 +104,12 @@ async function apiFetch(path, options = {}) {
   const headers = new Headers(options.headers || {});
   if (authHeader) headers.set("Authorization", authHeader);
 
-  const response = await fetch(`${BASE_URL}${path}`, { ...options, headers });
+  let response;
+  try {
+    response = await fetch(`${BASE_URL}${path}`, { ...options, headers });
+  } catch {
+    throw createError("Could not reach the master service. Check that it is running.", 0);
+  }
   if (response.status === 401) {
     handleUnauthorized();
     throw createError(SESSION_ENDED_MESSAGE, 401);
@@ -379,7 +384,10 @@ export async function simulateNodeOffline(nodeId) {
     await sleep(MOCK_DELAY_MS);
     return;
   }
-  return requestText(`/api/simulation/nodes/${nodeId}/offline`, { method: "POST" });
+  const path = BASE_URL.endsWith("/api")
+    ? `/simulation/nodes/${encodeURIComponent(nodeId)}/offline`
+    : `/api/simulation/nodes/${encodeURIComponent(nodeId)}/offline`;
+  return requestText(path, { method: "POST" });
 }
 
 export async function simulateNodeOnline(nodeId) {
@@ -387,7 +395,10 @@ export async function simulateNodeOnline(nodeId) {
     await sleep(MOCK_DELAY_MS);
     return;
   }
-  return requestText(`/api/simulation/nodes/${nodeId}/online`, { method: "POST" });
+  const path = BASE_URL.endsWith("/api")
+    ? `/simulation/nodes/${encodeURIComponent(nodeId)}/online`
+    : `/api/simulation/nodes/${encodeURIComponent(nodeId)}/online`;
+  return requestText(path, { method: "POST" });
 }
 
 export const apiConfig = {
